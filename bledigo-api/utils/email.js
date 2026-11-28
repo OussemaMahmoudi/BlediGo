@@ -128,11 +128,7 @@ exports.sendItemReceivedEmail = async (toEmail, firstName, itemType, itemTitle, 
     return true;
   }
 
-  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173'
-  const itemRoute   = itemType === 'Réclamation' ? 'reclamation' : 'service'
-  const cancelUrl   = cancelToken
-    ? `${frontendUrl}/cancel?token=${cancelToken}&type=${itemRoute}`
-    : ''
+  const cancelUrl = cancelToken ? `${process.env.API_URL || 'http://localhost:5000'}/api/${itemType === 'Réclamation' ? 'reclamations' : 'services'}/cancel-via-email?token=${cancelToken}` : '';
 
   const htmlContent = `
     <div style="font-family: Arial, sans-serif; max-width: 500px; margin: 0 auto; color: #333; padding: 20px; border: 1px solid #eee; border-radius: 10px;">

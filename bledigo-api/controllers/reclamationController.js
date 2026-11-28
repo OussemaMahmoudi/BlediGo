@@ -566,7 +566,7 @@ exports.vote = async (req, res, next) => {
 const BANNED_WORDS = [
   'spam', 'pub', 'casino', 'viagra', 'porn', 'xxx', 'arnaque', 'escroquerie',
   'idiot', 'imbecile', 'stupide', 'connard', 'salaud', 'merde', 'putain',
-  'raciste', 'racism', 'terroriste', 'bombe', 'tuer', 'mort à', 'catastrophe'
+  'raciste', 'racism', 'terroriste', 'bombe', 'tuer', 'mort à',
 ];
 
 function containsBannedWords(text) {

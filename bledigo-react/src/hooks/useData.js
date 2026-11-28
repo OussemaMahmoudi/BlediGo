@@ -104,9 +104,6 @@ export function useDemandes() {
             serviceId:   svc._id || svc.id,
             serviceName: svc.name,
             serviceCategory: svc.category,
-            avgRating:   svc.stats?.avgRating,
-            userRating:  (d.evaluation?.score >= 1) ? d.evaluation.score : null,
-            rated:       (d.evaluation?.score >= 1),
           })
         })
       })

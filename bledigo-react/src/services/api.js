@@ -205,8 +205,8 @@ export const servicesAPI = {
   reassignDemand: (serviceId, demandId, agentId) =>
     api.patch(`/services/${serviceId}/demand/${demandId}/reassign`, { agentId }).then(unwrap),
 
-  rate: (id, score, comment = '', demandId = null) =>
-    api.post(`/services/${id}/rate`, { score, comment, demandId }).then(unwrap),
+  rate: (id, score, comment = '') =>
+    api.post(`/services/${id}/rate`, { score, comment }).then(unwrap),
 }
 
 // ═══════════════════════════════════════════════════════

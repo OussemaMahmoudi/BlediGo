@@ -99,8 +99,6 @@ exports.getMyDemands = async (req, res, next) => {
             serviceName:  svc.name,
             serviceCategory: svc.category,
             avgRating:    svc.stats?.avgRating,
-            userRating:   (d.evaluation?.score >= 1) ? d.evaluation.score : null,
-            rated:        (d.evaluation?.score >= 1),
           });
         }
       });
@@ -287,19 +285,12 @@ exports.reassignDemand = async (req, res, next) => {
 // ── POST /api/services/:id/rate  (Citoyen) ─────────────
 exports.rateService = async (req, res, next) => {
   try {
-    const { score, comment, demandId } = req.body;
+    const { score, comment } = req.body;
     if (!score || score < 1 || score > 5) {
       return res.status(400).json({ success: false, message: 'Note invalide (1-5).' });
     }
     const service = await Service.findById(req.params.id);
     if (!service) return res.status(404).json({ success: false, message: 'Service introuvable.' });
-
-    if (demandId) {
-      const demand = service.demands.id(demandId);
-      if (demand) {
-        demand.evaluation = { score, comment };
-      }
-    }
 
     service.ratings.push({ citizen: req.user._id, score, comment });
     const total = service.ratings.reduce((s, r) => s + r.score, 0);

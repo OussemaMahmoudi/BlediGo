@@ -212,7 +212,7 @@ export default function PublicFeed() {
 
     // Filtre automatique des commentaires inappropriés
     const text = newComment.trim()
-    const BAD_WORDS = ['merde', 'putain', 'connard', 'salope', 'idiot', 'débile', 'shit', 'fuck', 'bitch', 'asshole', 'catastrophe']
+    const BAD_WORDS = ['merde', 'putain', 'connard', 'salope', 'idiot', 'débile', 'shit', 'fuck', 'bitch', 'asshole']
     const isClean = !BAD_WORDS.some(word => text.toLowerCase().includes(word))
     
     if (!isClean) {

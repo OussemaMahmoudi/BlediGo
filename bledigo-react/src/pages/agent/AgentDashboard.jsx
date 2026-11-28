@@ -1,9 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
-import { createPortal } from 'react-dom'
 import {
   LayoutDashboard, FileText, Clock, ClipboardCheck,
   MessageCircle, Bell, UserCircle, CheckCircle, Loader2,
-  AlertTriangle, Plus, Globe, Eye, X, Check, AlertCircle, Star
+  AlertTriangle, Plus, Globe,
 } from 'lucide-react'
 import { BarChart, Bar, XAxis, Tooltip, ResponsiveContainer, RadialBarChart, RadialBar, Cell } from 'recharts'
 import AppShell from '../../components/shared/AppShell'
@@ -51,7 +50,6 @@ export default function AgentDashboard() {
   const [traiterModal, setTraiterModal] = useState({ open:false, rec:null })
   const [newStatus,    setNewStatus]    = useState('In Progress')
   const [rapport,      setRapport]      = useState('')
-  const [detailDemandeModal, setDetailDemandeModal] = useState({ open: false, demand: null })
 
   // ── Fetch real reclamations from API ─────────────────
   const fetchRecs = useCallback(async () => {
@@ -520,9 +518,12 @@ const NAV = [
                           </td>
                           <td className="px-4 py-3"><Badge status={DEM_BADGE[d.status]??'pending'}>{DEM_STATUS[d.status]||d.status||'—'}</Badge></td>
                           <td className="px-4 py-3">
-                            <Button variant="outline" size="sm" onClick={() => setDetailDemandeModal({ open: true, demand: d })}>
-                              <Eye size={12} /> Consulter
-                            </Button>
+                            {d.status === 'Pending' && (
+                              <div className="flex gap-1.5">
+                                <Button variant="success" size="sm" onClick={() => acceptDem(did, d.serviceId)}>✓ Accepter</Button>
+                                <Button variant="danger"  size="sm" onClick={() => refuseDem(did, d.serviceId)}>✗ Refuser</Button>
+                              </div>
+                            )}
                           </td>
                         </tr>
                       )
@@ -750,130 +751,6 @@ const NAV = [
           </p>
         </div>
       </Modal>
-      {/* ── DEMANDE SIDE PANEL ── */}
-      {createPortal(
-        <>
-          {detailDemandeModal.open && (
-            <div className="fixed inset-0 z-40 bg-gray-900/10 backdrop-blur-sm transition-all duration-300" onClick={() => setDetailDemandeModal({ ...detailDemandeModal, open: false })} />
-          )}
-          
-          <div className={`fixed top-0 right-0 w-[440px] max-w-full h-full bg-white shadow-2xl z-50 flex flex-col transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] font-dm ${
-              detailDemandeModal.open ? 'translate-x-0' : 'translate-x-[100%]'
-          }`}>
-            {detailDemandeModal.demand && (() => {
-              const d = detailDemandeModal.demand
-              const did = d._id || d.id
-              const isPending = d.status === 'Pending'
-              const cName = typeof d.citizen === 'object' && d.citizen ? `${d.citizen?.firstName || ''} ${d.citizen?.lastName || ''}`.trim() : d.citizen || '—'
-              const cEmail = typeof d.citizen === 'object' && d.citizen ? d.citizen.email : '—'
-              const DEM_LABEL = { Pending: 'En attente', Accepted: 'Acceptée', Rejected: 'Refusée', Cancelled: 'Annulée', Expired: 'Expirée' }
-
-              return (
-                <>
-                  {/* Minimalist Header */}
-                  <div className="p-6 flex items-start justify-between border-b border-gray-100 bg-white/95 backdrop-blur-md shrink-0">
-                    <div className="flex gap-4">
-                      <div className="w-12 h-12 rounded-[14px] bg-slate-50 flex items-center justify-center text-[22px] border border-gray-200 shadow-sm flex-none">
-                        📄
-                      </div>
-                      <div className="min-w-0">
-                        <h2 className="font-syne text-[18px] font-bold text-gray-900 mb-1 truncate leading-tight">{d.serviceName || 'Demande de service'}</h2>
-                        <div className="flex items-center gap-2">
-                          <span className={`text-[10px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-md ${
-                            d.status === 'Accepted' ? 'bg-emerald-50 text-emerald-600' :
-                            d.status === 'Rejected' || d.status === 'Cancelled' ? 'bg-rose-50 text-rose-600' :
-                            'bg-yellow-50 text-yellow-600'
-                          }`}>
-                            {DEM_LABEL[d.status] || d.status}
-                          </span>
-                          <span className="text-[11px] text-gray-400 font-medium">/ Réf. #{String(did).slice(-6)}</span>
-                        </div>
-                      </div>
-                    </div>
-                    <button onClick={() => setDetailDemandeModal({ ...detailDemandeModal, open: false })} className="text-gray-400 hover:text-gray-900 bg-gray-50 hover:bg-gray-100 transition-colors p-1.5 rounded-full">
-                      <X size={20} strokeWidth={2} />
-                    </button>
-                  </div>
-
-                  {/* Minimalist Body */}
-                  <div className="flex-1 overflow-y-auto custom-scroll p-6 space-y-10 bg-white">
-                    
-                    {isPending && (
-                      <div className="bg-blue-50 border border-blue-100 rounded-2xl p-4 flex gap-3.5 items-center shadow-sm">
-                        <ClipboardCheck size={20} className="text-blue-500 shrink-0" strokeWidth={2.5} />
-                        <span className="text-[12.5px] text-blue-900 font-medium tracking-wide">
-                          Nécessite votre validation ou refus.
-                        </span>
-                      </div>
-                    )}
-
-                    {/* Key Metrics row */}
-                    <div className="grid grid-cols-2 gap-y-7 gap-x-5">
-                      {[
-                        { label: 'Citoyen demandeur', value: cName },
-                        { label: 'Email', value: cEmail },
-                        { label: 'Catégorie de service', value: d.serviceCategory || 'Autre' },
-                        { label: 'Date de soumission', value: d.createdAt ? new Date(d.createdAt).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—' },
-                        { label: 'Moyenne Globale Service', value: d.avgRating ? `${d.avgRating} / 5 ⭐` : 'Aucune note globale' },
-                        { label: 'Évaluation Citoyen', value: d.userRating ? `${d.userRating} / 5 ⭐` : 'Aucune évaluation' },
-                      ].map((item, i) => (
-                        <div key={i} className="min-w-0">
-                          <div className="text-[10px] text-gray-400 uppercase font-bold tracking-[0.1em] mb-1.5">{item.label}</div>
-                          <div className="text-[13.5px] font-semibold text-gray-800 truncate" title={item.value}>{item.value}</div>
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Notes citoyen */}
-                    {d.notes && (
-                      <div className="space-y-3.5">
-                        <h3 className="text-[11px] text-gray-500 uppercase font-extrabold tracking-[0.12em] flex items-center gap-2">
-                          <FileText size={15} strokeWidth={2.5}/> Notes du citoyen
-                        </h3>
-                        <div className="text-[14px] text-gray-700 leading-relaxed font-normal bg-gray-50 p-5 rounded-[16px] border border-gray-200/60 shadow-sm">
-                          {d.notes}
-                        </div>
-                      </div>
-                    )}
-
-                  </div>
-
-                  {/* Minimalist Action Footer */}
-                  <div className="p-4 border-t border-gray-100 bg-white shadow-[0_-4px_20px_rgba(0,0,0,0.02)]">
-                    <div className="flex flex-col gap-3">
-                      {isPending ? (
-                        <div className="flex gap-3">
-                          <button 
-                            className="flex-1 h-[48px] bg-rose-50 text-rose-600 font-bold text-[14px] rounded-xl hover:bg-rose-100 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
-                            onClick={async () => { await refuseDem(did, d.serviceId); setDetailDemandeModal({ ...detailDemandeModal, open: false }) }}
-                          >
-                            <X size={18} strokeWidth={2.5} /> Refuser
-                          </button>
-                          <button 
-                            className="flex-1 h-[48px] bg-emerald-500 text-white font-bold text-[14px] rounded-xl hover:bg-emerald-600 active:scale-[0.98] transition-all flex items-center justify-center gap-2 shadow-sm"
-                            onClick={async () => { await acceptDem(did, d.serviceId); setDetailDemandeModal({ ...detailDemandeModal, open: false }) }}
-                          >
-                            <Check size={18} strokeWidth={2.5} /> Accepter
-                          </button>
-                        </div>
-                      ) : (
-                        <button 
-                          className="w-full h-[48px] bg-gray-100 text-gray-700 font-bold text-[14px] rounded-xl hover:bg-gray-200 active:scale-[0.98] transition-all flex items-center justify-center"
-                          onClick={() => setDetailDemandeModal({ ...detailDemandeModal, open: false })}
-                        >
-                          Fermer
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </>
-              )
-            })()}
-          </div>
-        </>,
-        document.body
-      )}
-
     </>
   )
 }

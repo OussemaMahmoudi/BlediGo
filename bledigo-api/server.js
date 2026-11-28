@@ -146,5 +146,3 @@ process.on('unhandledRejection', (err) => {
 });
 
 module.exports = app; // for testing
-
-// trigger nodemon restart

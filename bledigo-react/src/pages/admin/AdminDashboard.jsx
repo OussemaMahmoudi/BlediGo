@@ -99,8 +99,6 @@ export default function AdminDashboard({ initialSection = 'dashboard' }) {
   const [addUserModal, setAddUserModal] = useState(false)
   const [confirmModal, setConfirmModal] = useState({ open: false, msg: '', cb: null })
   const [agentDetailModal, setAgentDetailModal] = useState({ open: false, agent: null })
-  const [demandDetailModal, setDemandDetailModal] = useState({ open: false, demand: null })
-  const [demandReassignAgent, setDemandReassignAgent] = useState('')
   const [agentDetailTab, setAgentDetailTab] = useState('overview')
   const [svcModal, setSvcModal]   = useState({ open: false, mode: 'add', svc: null })
   const [svcForm, setSvcForm]    = useState({ name:'', category:'Etat civil', mode:'Presentiel', description:'', days:'Lun-Ven', openTime:'08:00', closeTime:'16:00', region:'Tunis', processingDays:5 })
@@ -393,30 +391,6 @@ export default function AdminDashboard({ initialSection = 'dashboard' }) {
       toast('Demande refusée', 'ok')
     } catch(e) {
       toast(e?.response?.data?.message || 'Erreur', 'err')
-    }
-  }
-
-  function openDemandDetail(dem) {
-    setDemandReassignAgent('')
-    setDemandDetailModal({ open: true, demand: dem })
-  }
-
-  async function doReassignDemand(demId, svcId, agentId) {
-    if (!agentId) { toast('Sélectionnez un agent', 'err'); return }
-    if (!svcId)   { toast('Service introuvable', 'err'); return }
-    try {
-      await servicesAPI.reassignDemand(svcId, demId, agentId)
-      const agent = agts.find(a => (a._id || a.id) === agentId)
-      const agentName = agent ? `${agent.firstName} ${agent.lastName}`.trim() : 'Agent'
-      setDems(prev => prev.map(d => (d._id || d.id) === demId ? { ...d, processedBy: agentId, processedByName: agentName } : d))
-      setDemandDetailModal(p => ({
-        ...p,
-        demand: p.demand ? { ...p.demand, processedBy: agentId, processedByName: agentName } : p.demand
-      }))
-      setDemandReassignAgent('')
-      toast(`Demande réaffectée à ${agentName} ✓`, 'ok')
-    } catch (e) {
-      toast(e?.response?.data?.message || 'Erreur lors de la réaffectation', 'err')
     }
   }
 
@@ -1037,11 +1011,11 @@ export default function AdminDashboard({ initialSection = 'dashboard' }) {
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse">
                   <thead>
-                    <tr>{['Réf.', 'Service', 'Citoyen', 'Agent assigné', 'Date', 'Délai', 'Statut', 'Consulter'].map(h => <th key={h} className="text-[11px] font-bold text-t3 uppercase tracking-wide px-4 py-2.5 text-left bg-surface-2 border-b border-border">{h}</th>)}</tr>
+                    <tr>{['Réf.', 'Service', 'Citoyen', 'Date', 'Délai', 'Statut', 'Actions'].map(h => <th key={h} className="text-[11px] font-bold text-t3 uppercase tracking-wide px-4 py-2.5 text-left bg-surface-2 border-b border-border">{h}</th>)}</tr>
                   </thead>
                   <tbody>
                     {filteredDems.length === 0 ? (
-                      <tr><td colSpan={8} className="text-center py-10 text-t3">Aucune demande</td></tr>
+                      <tr><td colSpan={7} className="text-center py-10 text-t3">Aucune demande</td></tr>
                     ) : filteredDems.map(d => {
                       const did = d._id || d.id
                       const citizenName = typeof d.citizen === 'object' && d.citizen
@@ -1054,40 +1028,23 @@ export default function AdminDashboard({ initialSection = 'dashboard' }) {
                       const DEM_STATUS = { Pending: 'En attente', Accepted: 'Acceptée', Rejected: 'Refusée', Expired: 'Expirée' }
                       const statusLabel = DEM_STATUS[d.status] || d.status || 'En attente'
                       const DEM_BADGE  = { Pending: 'pending', Accepted: 'resolved', Rejected: 'cancelled', Expired: 'urgent' }
-                      // Résolution de l'agent assigné à la demande
-                      const assignedAgentName = d.processedByName
-                        || (() => {
-                          const a = agts.find(a => String(a._id || a.id) === String(d.processedBy))
-                          return a ? `${a.firstName} ${a.lastName}`.trim() : null
-                        })()
-                        || (d.responsibleAgent ? `${d.responsibleAgent?.firstName || ''} ${d.responsibleAgent?.lastName || ''}`.trim() : null)
-                        || '—'
                       return (
                         <tr key={did} className={`hover:bg-surface-2 border-b border-border last:border-0 transition-colors ${isOverdue24 ? 'bg-danger-light/20' : ''}`}>
                           <td className={`px-4 py-3 font-bold text-[13px] ${isOverdue24 ? 'text-danger' : 'text-primary'}`}>#{String(did).slice(-6)}</td>
                           <td className="px-4 py-3 text-[13px] max-w-[130px] truncate">{svcName}</td>
                           <td className="px-4 py-3 text-[12.5px]">{citizenName}</td>
-                          <td className="px-4 py-3">
-                            <div className="flex items-center gap-1.5">
-                              <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                                <span className="text-[9px] font-bold text-primary">{assignedAgentName !== '—' ? assignedAgentName.charAt(0).toUpperCase() : '?'}</span>
-                              </div>
-                              <span className={`text-[12px] ${assignedAgentName === '—' ? 'text-t3 italic' : 'text-t1 font-medium'}`}>{assignedAgentName}</span>
-                            </div>
-                          </td>
                           <td className="px-4 py-3 text-[12px] text-t3">{dateStr}</td>
                           <td className={`px-4 py-3 text-[12px] font-semibold ${isOverdue24 ? 'text-danger' : d.status === 'Accepted' ? 'text-success' : 'text-t3'}`}>
                             {isOverdue24 ? '⚠ Dépassé' : d.status === 'Accepted' ? '✓ Traité' : d.status === 'Rejected' ? '✗ Refusé' : '< 24h'}
                           </td>
                           <td className="px-4 py-3"><Badge status={DEM_BADGE[d.status] ?? 'pending'}>{statusLabel}</Badge></td>
-                          <td className="px-4 py-3" onClick={e => e.stopPropagation()}>
-                            <button
-                              onClick={() => openDemandDetail(d)}
-                              title="Consulter les détails de la demande"
-                              className="w-8 h-8 rounded-[8px] flex items-center justify-center border border-border bg-white hover:bg-primary hover:text-white hover:border-primary transition-all duration-150 text-t2 shadow-sm"
-                            >
-                              <Eye size={13} />
-                            </button>
+                          <td className="px-4 py-3">
+                            <div className="flex gap-1.5">
+                              {d.status === 'Pending' && <>
+                                <Button variant="success" size="sm" onClick={() => acceptDem(did, d.serviceId)}>✓ Accepter</Button>
+                                <Button variant="danger" size="sm" onClick={() => refuseDem(did, d.serviceId)}>✗ Refuser</Button>
+                              </>}
+                            </div>
                           </td>
                         </tr>
                       )
@@ -1519,196 +1476,6 @@ export default function AdminDashboard({ initialSection = 'dashboard' }) {
           </Select>
         </FormGroup>
         <FormGroup label="Note pour l'agent"><Textarea placeholder="Instructions supplémentaires…" /></FormGroup>
-      </Modal>
-
-      {/* ── DEMAND DETAIL MODAL ── */}
-      <Modal
-        open={demandDetailModal.open}
-        onClose={() => setDemandDetailModal({ open: false, demand: null })}
-        title="Détails de la demande de service"
-        size="lg"
-        footer={
-          <div className="flex items-center gap-2 w-full">
-            {demandDetailModal.demand?.status === 'Pending' && (
-              <>
-                <Button variant="success" size="sm"
-                  onClick={async () => {
-                    const d = demandDetailModal.demand
-                    await acceptDem(d._id || d.id, d.serviceId)
-                    setDemandDetailModal(p => ({ ...p, demand: { ...p.demand, status: 'Accepted' } }))
-                  }}>
-                  ✓ Accepter
-                </Button>
-                <Button variant="danger" size="sm"
-                  onClick={async () => {
-                    const d = demandDetailModal.demand
-                    await refuseDem(d._id || d.id, d.serviceId)
-                    setDemandDetailModal(p => ({ ...p, demand: { ...p.demand, status: 'Rejected' } }))
-                  }}>
-                  ✗ Refuser
-                </Button>
-              </>
-            )}
-            <div className="flex-1" />
-            <Button variant="outline" onClick={() => setDemandDetailModal({ open: false, demand: null })}>Fermer</Button>
-          </div>
-        }
-      >
-        {demandDetailModal.demand && (() => {
-          const d = demandDetailModal.demand
-          const did = d._id || d.id
-          const citizenName = typeof d.citizen === 'object' && d.citizen
-            ? `${d.citizen?.firstName || ''} ${d.citizen?.lastName || ''}`.trim() || '—'
-            : String(d.citizen || '—')
-          const citizenEmail = typeof d.citizen === 'object' ? d.citizen?.email : '—'
-          const svcName = d.serviceName || d.svc || '—'
-          const dateStr = d.createdAt ? new Date(d.createdAt).toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' }) : d.date || '—'
-          const processedAt = d.processedAt ? new Date(d.processedAt).toLocaleDateString('fr-FR') : null
-          const DEM_STATUS = { Pending: 'En attente', Accepted: 'Acceptée', Rejected: 'Refusée', Expired: 'Expirée', Cancelled: 'Annulée' }
-          const DEM_BADGE  = { Pending: 'pending', Accepted: 'resolved', Rejected: 'cancelled', Expired: 'urgent', Cancelled: 'cancelled' }
-          const statusLabel = DEM_STATUS[d.status] || d.status || 'En attente'
-          const isOverdue24 = d.status === 'Pending' && d.createdAt
-            ? (Date.now() - new Date(d.createdAt)) > 24 * 3600 * 1000 : false
-
-          // Agent actuellement assigné
-          const currentAgent = d.processedByName
-            || (() => {
-              const a = agts.find(a => String(a._id || a.id) === String(d.processedBy))
-              return a ? `${a.firstName} ${a.lastName}`.trim() : null
-            })()
-            || (d.responsibleAgent ? `${d.responsibleAgent?.firstName || ''} ${d.responsibleAgent?.lastName || ''}`.trim() : null)
-
-          return (
-            <div className="space-y-4">
-
-              {/* Bandeau statut */}
-              <div className={`flex items-center gap-3 px-4 py-3 rounded-[10px] border ${
-                isOverdue24 ? 'bg-danger-light border-red-200 text-danger'
-                : d.status === 'Accepted' ? 'bg-success-light border-green-200 text-success'
-                : d.status === 'Rejected' || d.status === 'Cancelled' ? 'bg-muted border-border text-t3'
-                : 'bg-primary/8 border-primary/20 text-primary'
-              }`}>
-                <AlertTriangle size={15} className={isOverdue24 ? '' : 'opacity-0 w-0'} />
-                <span className="font-semibold text-[13px]">
-                  {isOverdue24 ? '⚠ Délai de 24h dépassé — réaffectation recommandée' : `Statut : ${statusLabel}`}
-                </span>
-                <Badge status={DEM_BADGE[d.status] ?? 'pending'} className="ml-auto">{statusLabel}</Badge>
-              </div>
-
-              {/* Infos principales */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="bg-surface-2 rounded-[10px] p-4">
-                  <p className="text-[10.5px] text-t3 font-bold uppercase tracking-wide mb-2">Service demandé</p>
-                  <p className="font-syne text-[15px] font-bold text-t1">{svcName}</p>
-                  <p className="text-[11.5px] text-t3 mt-0.5">Réf. #{String(did).slice(-6)}</p>
-                  {d.serviceCategory && <span className="text-[11px] mt-1 inline-block px-2 py-0.5 rounded bg-muted border border-border text-t2 font-medium">{d.serviceCategory}</span>}
-                </div>
-                <div className="bg-surface-2 rounded-[10px] p-4">
-                  <p className="text-[10.5px] text-t3 font-bold uppercase tracking-wide mb-2">Citoyen</p>
-                  <div className="flex items-center gap-2">
-                    <Avatar name={citizenName} color="#1A3C6B" size={36} />
-                    <div>
-                      <p className="font-semibold text-[13.5px]">{citizenName}</p>
-                      {citizenEmail && citizenEmail !== '—' && <p className="text-[11.5px] text-t3">{citizenEmail}</p>}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div className="bg-surface-2 rounded-[10px] p-3 text-center">
-                  <p className="text-[10px] text-t3 font-bold uppercase mb-1">Date de soumission</p>
-                  <p className="text-[13px] font-semibold">{dateStr}</p>
-                </div>
-                <div className="bg-surface-2 rounded-[10px] p-3 text-center">
-                  <p className="text-[10px] text-t3 font-bold uppercase mb-1">Délai</p>
-                  <p className={`text-[13px] font-semibold ${isOverdue24 ? 'text-danger' : 'text-t1'}`}>
-                    {isOverdue24 ? '⚠ Dépassé' : d.status === 'Accepted' ? '✓ Traité' : d.status === 'Rejected' ? '✗ Refusé' : '< 24h'}
-                  </p>
-                </div>
-                {processedAt && (
-                  <div className="bg-surface-2 rounded-[10px] p-3 text-center">
-                    <p className="text-[10px] text-t3 font-bold uppercase mb-1">Traité le</p>
-                    <p className="text-[13px] font-semibold">{processedAt}</p>
-                  </div>
-                )}
-              </div>
-
-              {/* Évaluations */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="bg-surface-2 rounded-[10px] p-3 text-center">
-                  <p className="text-[10px] text-t3 font-bold uppercase mb-1">Note globale (Service)</p>
-                  <p className="text-[14px] font-semibold text-t1">{d.avgRating ? `${d.avgRating} / 5 ⭐` : 'Aucune'}</p>
-                </div>
-                <div className="bg-surface-2 rounded-[10px] p-3 text-center">
-                  <p className="text-[10px] text-t3 font-bold uppercase mb-1">Évaluation de cette demande</p>
-                  <p className="text-[14px] font-semibold text-t1">{d.userRating ? `${d.userRating} / 5 ⭐` : 'Non évaluée'}</p>
-                </div>
-              </div>
-
-              {d.notes && (
-                <div className="bg-surface-2 border border-border rounded-[10px] p-4">
-                  <p className="text-[10.5px] text-t3 font-bold uppercase tracking-wide mb-1.5">Notes / Motif</p>
-                  <p className="text-[13px] text-t2 italic">"{d.notes}"</p>
-                </div>
-              )}
-
-              {/* Section agent assigné */}
-              <div className="border border-border rounded-[10px] overflow-hidden">
-                <div className="flex items-center gap-2 px-4 py-2.5 bg-surface-2 border-b border-border">
-                  <Users size={14} className="text-primary" />
-                  <p className="text-[12px] font-bold text-t2 uppercase tracking-wide">Agent responsable</p>
-                </div>
-                <div className="p-4">
-                  {currentAgent ? (
-                    <div className="flex items-center gap-3 mb-4">
-                      <Avatar name={currentAgent} color="#1D8C5E" size={40} />
-                      <div>
-                        <p className="font-semibold text-[14px]">{currentAgent}</p>
-                        <p className="text-[12px] text-success font-medium">● Agent assigné automatiquement</p>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-2 mb-4 px-3 py-2.5 bg-warning-light rounded-[8px] text-warning text-[12.5px]">
-                      <AlertTriangle size={13} />
-                      <span>Aucun agent assigné — une affectation automatique est recommandée.</span>
-                    </div>
-                  )}
-
-                  <div className="border-t border-border pt-4">
-                    <p className="text-[12px] font-semibold text-t2 mb-2">Réaffecter à un autre agent :</p>
-                    <div className="flex gap-2">
-                      <select
-                        value={demandReassignAgent}
-                        onChange={e => setDemandReassignAgent(e.target.value)}
-                        className="flex-1 border border-border-2 rounded-btn px-3 py-2 text-[13px] bg-white outline-none focus:border-primary transition-colors"
-                      >
-                        <option value="">— Sélectionner un agent —</option>
-                        {agts.filter(a => a.isActive !== false).map(a => {
-                          const load = a.stats?.load ?? 0
-                          return (
-                            <option key={a._id || a.id} value={a._id || a.id}>
-                              {a.firstName} {a.lastName} — {a.department || 'Agent'} ({load}% charge)
-                            </option>
-                          )
-                        })}
-                      </select>
-                      <Button
-                        variant="accent"
-                        size="sm"
-                        disabled={!demandReassignAgent}
-                        onClick={() => doReassignDemand(did, d.serviceId, demandReassignAgent)}
-                      >
-                        <RefreshCw size={13} /> Réaffecter
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-            </div>
-          )
-        })()}
       </Modal>
 
       {/* Add/Edit Service Modal */}
